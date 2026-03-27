@@ -1,0 +1,42 @@
+services:
+  geoserver:
+    image: oscarfonts/geoserver:2.24.4
+    container_name: vcm-map-geoserver
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - GEOSERVER_ADMIN_USER=admin
+      - GEOSERVER_ADMIN_PASSWORD=geoserver
+      - CORS_ENABLED=true
+    volumes:
+      - geoserver-data:/var/local/geoserver
+      - ../../data/geotiff:/var/local/geoserver/geotiff_data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/geoserver/web/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    networks:
+      - geonet
+
+  # GDAL container for converting PNG tiles to GeoTIFF
+  gdal:
+    image: ghcr.io/osgeo/gdal:alpine-normal-latest
+    container_name: vcm-map-gdal
+    volumes:
+      - ../../data:/data
+      - ../../scripts:/scripts
+    working_dir: /data
+    command: ["sh", "-c", "echo 'GDAL ready. Use: docker compose run gdal sh /scripts/create-geotiff.sh' && sleep 1"]
+    networks:
+      - geonet
+
+networks:
+  geonet:
+    driver: bridge
+
+volumes:
+  geoserver-data:
+    driver: local
